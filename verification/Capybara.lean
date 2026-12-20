@@ -49,9 +49,23 @@ theorem hc_weights_match : hcWeight = Robust.omega := rfl
 
 variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
 
-theorem weighted_fit_minimizes (X : Matrix ι κ ℝ) (B : Matrix κ κ ℝ) (w y : ι → ℝ)
-    (hw : ∀ i, 0 ≤ w i) (hb : OLS.InnerInverse (OLS.scale w * X) B) (b : κ → ℝ) :
-    (OLS.sample X w y hw).loss (weightedFit X B w y) ≤ (OLS.sample X w y hw).loss b :=
-  OLS.wls_minimizes X B w y hw hb b
+open Matrix
+
+theorem weighted_fit_minimizes (X : Matrix ι κ ℝ) (B : Matrix κ κ ℝ) (P : Matrix κ ι ℝ)
+    (w y : ι → ℝ) (hw : ∀ i, 0 ≤ w i) (hb : OLS.InnerInverse (OLS.scale w * X) B)
+    (hp : P = B * (OLS.scale w * X)ᵀ) (b : κ → ℝ) :
+    (OLS.sample X w y hw).loss (weightedFit P w y) ≤ (OLS.sample X w y hw).loss b := by
+  rw [weightedFit, hp, ← mulVec_mulVec]
+  exact OLS.wls_minimizes X B w y hw hb b
+
+omit [DecidableEq ι] in
+/-- The coefficient map and covariance bread in the normalized full-rank branch.
+X denotes the already weighted design, D the inverse column scale. -/
+theorem normalized_fit (X : Matrix ι κ ℝ) (D E B : Matrix κ κ ℝ) (P : Matrix κ ι ℝ)
+    (hd : D * E = 1) (hx : IsUnit (Xᵀ * X).det) (hb : OLS.InnerInverse (X * D) B)
+    (hp : P = D * (B * (X * D)ᵀ)) :
+    P = OLS.coefficients X ∧ P * Pᵀ = (Xᵀ * X)⁻¹ := by
+  rw [hp, OLS.rescale X B D E hd hx hb, OLS.cross X _ (OLS.left_inverse X hx)]
+  exact ⟨rfl, rfl⟩
 
 end Capybara

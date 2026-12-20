@@ -63,11 +63,9 @@ def weightATO (e : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(1 - e), e⟩
 
 def weightMatching (e : ℝ) : LeanEconometrics.Weighting.Weights := ⟨((min e (1 - e)) / e), ((min e (1 - e)) / (1 - e))⟩
 
-def weightedFit {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι]
-    (X : Matrix ι κ ℝ) (B : Matrix κ κ ℝ) (w y : ι → ℝ) : κ → ℝ :=
-  let Xw := LeanEconometrics.OLS.scale w * X
-  let yw := LeanEconometrics.OLS.scale w *ᵥ y
-  B *ᵥ (Xwᵀ *ᵥ yw)
+def weightedFit {ι κ : Type*} [Fintype ι] [DecidableEq ι]
+    (P : Matrix κ ι ℝ) (w y : ι → ℝ) : κ → ℝ :=
+  P *ᵥ (LeanEconometrics.OLS.scale w *ᵥ y)
 
 def hcWeight (mode : LeanEconometrics.Robust.HC) (r w h n df : ℝ) : ℝ :=
   match mode with

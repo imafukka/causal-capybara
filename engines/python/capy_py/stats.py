@@ -416,12 +416,21 @@ def ols(
     Xw = X * sw[:, None]
     yw = y * sw
 
-    XtX = Xw.T @ Xw
-    xtx_inv = np.linalg.pinv(XtX)
-    beta = xtx_inv @ (Xw.T @ yw)
+    # Modified for unit invariance. Forming the Gram matrix before taking a
+    # pseudoinverse squares the condition number and can drop a valid column.
+    # Work in the same units as the rank diagnostic, then undo the scaling.
+    rank, rank_deficient, condition = _conditioning(Xw)
+    if rank_deficient or n == 0:
+        # Minimum norm depends on the units for a non-unique coefficient vector.
+        coef_map = np.linalg.pinv(Xw)
+    else:
+        scale = np.linalg.norm(Xw, axis=0)
+        coef_map = np.linalg.pinv(Xw / scale, rcond=max(n, k) * np.finfo(float).eps)
+        coef_map /= scale[:, None]
+    beta = coef_map @ yw
+    xtx_inv = coef_map @ coef_map.T
     fitted = X @ beta
     resid = y - fitted
-    rank, rank_deficient, condition = _conditioning(Xw)
 
     names = list(names)
     vcov_type = vcov

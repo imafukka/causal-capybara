@@ -195,17 +195,22 @@ def ols_kernels():
                    and ast.unparse(stmt.targets[0]) == "sw")
     layout = [
         "sw = np.sqrt(w)", "Xw = X * sw[:, None]", "yw = y * sw",
-        "XtX = Xw.T @ Xw", "xtx_inv = np.linalg.pinv(XtX)",
-        "beta = xtx_inv @ (Xw.T @ yw)", "fitted = X @ beta", "resid = y - fitted",
+        "rank, rank_deficient, condition = _conditioning(Xw)",
+        """if rank_deficient or n == 0:
+    coef_map = np.linalg.pinv(Xw)
+else:
+    scale = np.linalg.norm(Xw, axis=0)
+    coef_map = np.linalg.pinv(Xw / scale, rcond=max(n, k) * np.finfo(float).eps)
+    coef_map /= scale[:, None]""",
+        "beta = coef_map @ yw", "xtx_inv = coef_map @ coef_map.T",
+        "fitted = X @ beta", "resid = y - fitted",
     ]
     for offset, assignment_text in enumerate(layout):
         require(body[start + offset], assignment_text)
-    # Pinv is an input B. The proof states the identity it must satisfy.
-    yield """def weightedFit {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι]
-    (X : Matrix ι κ ℝ) (B : Matrix κ κ ℝ) (w y : ι → ℝ) : κ → ℝ :=
-  let Xw := LeanEconometrics.OLS.scale w * X
-  let yw := LeanEconometrics.OLS.scale w *ᵥ y
-  B *ᵥ (Xwᵀ *ᵥ yw)"""
+    # P represents the returned coefficient map. Its required property is explicit.
+    yield """def weightedFit {ι κ : Type*} [Fintype ι] [DecidableEq ι]
+    (P : Matrix κ ι ℝ) (w y : ι → ℝ) : κ → ℝ :=
+  P *ᵥ (LeanEconometrics.OLS.scale w *ᵥ y)"""
 
     cluster = unique(n for n in body if isinstance(n, ast.If)
                      and ast.unparse(n.test) == "cluster is not None")

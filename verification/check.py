@@ -19,6 +19,7 @@ if __name__ == "__main__":
     run(sys.executable, "extract.py")
     run(sys.executable, "test_verification.py")
     run(sys.executable, "test_regression.py")
+    run(sys.executable, "-m", "pytest", "-q", "../tests/python/test_ols_units.py")
     run(sys.executable, "registry.py")
     run("lake", "--wfail", "build")
     run("lake", "env", "lean", "-DwarningAsError=true", "Audit.lean")

@@ -84,7 +84,7 @@ for k in (1., 1e9, 1e-9):
 PY
 ```
 
-The rank diagnostic scales columns before checking their singular values.
+The upstream rank diagnostic scales columns before checking their singular values.
 The original solver instead computes the pseudoinverse of the unscaled Gram
 matrix. Squaring the singular values can place a valid direction below the
 numerical cutoff, invalidating the exact inner-inverse assumption. For example,
@@ -94,3 +94,25 @@ the Gram matrix at scale 1e9 is diagonal with entries 5 and 1e19.
 coordinates and transforming back. The proof assumes full rank and an
 invertible change of coordinates. It provides no universal error bound for
 the floating-point computation.
+
+
+## Change in this branch
+
+This version computes the coefficient map from the weighted design directly.
+For full-rank designs the solver scales each column to unit norm and converts
+the coefficients back to the original units. For rank-deficient designs it
+uses the unscaled design for the minimum-norm convention. Both branches
+construct the covariance bread as the coefficient map times its transpose.
+
+`Capybara.normalized_fit` establishes the exact full-rank formula given an
+invertible column scaling and the inner-inverse identity for the scaled
+problem. `weighted_fit_minimizes` states the relationship required between
+the returned coefficient map and an inner inverse of the weighted Gram
+matrix. NumPy's SVD, tolerances and floating-point operations remain outside
+the proof. The change is limited to `stats.ols`. Other solvers and the separate
+HAC calculation have their own numerical behavior.
+
+[Unit-change tests](../tests/python/test_ols_units.py) check scales 1e-9 and
+1e9 with and without observation weights, across all six covariance choices,
+plus a rank-deficient example. In the five-row example all three scales now
+give an intercept of 5 and residual sum of squares 4.4 up to rounding.

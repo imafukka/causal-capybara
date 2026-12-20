@@ -2,7 +2,9 @@
 
 This package adds optional verification to the full Causal Capybara source tree.
 It was developed against [e6ea8f3](https://github.com/HYHBalci/causal-capybara/tree/e6ea8f39c900bd28ffb86a9d2efdb53d51661874).
-The application and statistical engines run unchanged.
+This branch also includes a [numerical fix for stats.ols](REGRESSION.md#change-in-this-branch)
+and regression tests for changes of units. Lean remains optional for running
+the application.
 
 **Scope**. Lean proves identities for selected real-valued formulas, checks the
 registry and validates specific outputs from every Python adapter. The rest of
