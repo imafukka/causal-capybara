@@ -79,6 +79,27 @@ def rmstTerm (width level : ℝ) : ℝ := width * level
 
 def fisherP (k B : ℝ) : ℝ := ((1 + k) / (B + 1))
 
+def chBias (x y se df : ℝ) : ℝ :=
+  Real.sqrt (y * x / (1 - x)) * se * Real.sqrt df
+
+def chPartial (t df : ℝ) : ℝ := ((t ^ 2) / ((t ^ 2) + df))
+
+def riskThreshold (r : ℝ) : ℝ := r + Real.sqrt (r * (r - 1))
+
+def rankUpper (g : ℝ) : ℝ := (g / (1 + g))
+
+def rankLower (g : ℝ) : ℝ := (1 / (1 + g))
+
+def tmleATEH (d g : ℝ) : ℝ := ((d / g) - ((1 - d) / (1 - g)))
+
+def tmleATTH (d g p : ℝ) : ℝ := ((d - (((1 - d) * g) / (1 - g))) / p)
+
+def tmleScore (h y p : ℝ) : ℝ := (h * (y - p))
+
+def tmleInfo (h p : ℝ) : ℝ := (((h * h) * p) * (1 - p))
+
+def forestLeaf (num den : ℝ) : ℝ := (num / den)
+
 def weightATE (e : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(1 / e), (1 / (1 - e))⟩
 
 def weightStable (e p : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(p / e), ((1 - p) / (1 - e))⟩

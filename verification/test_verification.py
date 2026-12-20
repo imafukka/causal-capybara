@@ -34,6 +34,16 @@ class TranslationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected denom"):
                 extract.generate()
 
+    def test_targeting_reduction_is_guarded(self):
+        tree = extract.read("causalml.py")
+        loop = extract.unique(n for n in extract.function(tree, "fluctuate")
+                              if isinstance(n, ast.For))
+        extract.binding(loop.body, "info").args[0].func.attr = "mean"
+        original = extract.read
+        with patch.object(extract, "read", lambda f: tree if f == "causalml.py" else original(f)):
+            with self.assertRaisesRegex(ValueError, "targeting reduction"):
+                extract.generate()
+
     def test_float_is_exact(self):
         self.assertEqual(ratio(0.1), "some (3602879701896397, 36028797018963968)")
         with self.assertRaises(ValueError):
