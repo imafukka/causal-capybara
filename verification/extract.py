@@ -188,6 +188,72 @@ def binding(body, name):
                   and [ast.unparse(t) for t in n.targets] == [name])
 
 
+def causal_kernels():
+    """Guard vector operations before translating their scalar contrasts."""
+    trial = function(read("rct.py"), "_welch")
+    require(trial[2], "m = np.asarray(t, dtype=float) > 0.5")
+    require(trial[3], "y1, y0 = y[m], y[~m]")
+    require(ast.Expr(unique(v for k, v in zip(trial[-1].value.keys, trial[-1].value.values)
+                            if ast.literal_eval(k) == "estimate")),
+            "float(np.mean(y1) - np.mean(y0))")
+    diff = function(read("rct.py"), "diff_means")
+    require(ast.Expr(binding(diff, "X0")), "np.column_stack([np.ones(n), t])")
+    require(ast.Expr(binding(diff, "fit0")),
+            'stats.ols(y, X0, ["(Intercept)", treat_col], weights=w, cluster=cl, vcov=vcov)')
+    yield "def trialDiff (treated control : ℝ) : ℝ := treated - control"
+
+    stages = function(read("iv.py"), "_just_identified")
+    for stmt, expected in zip(stages[2:6], ["zt = setup.Zt[:, j]", "yt = setup.yt",
+                                         "dt = setup.Dt[:, 0]", "denom = float(zt @ dt)"], strict=True):
+        require(stmt, expected)
+    require(stages[8], "beta = float(zt @ yt / denom)")
+    yield """def ivRatio {ι : Type*} [Fintype ι] (z d y : ι → ℝ) : ℝ :=
+  (z ⬝ᵥ y) / (z ⬝ᵥ d)"""
+
+    shares = function(read("iv.py"), "_complier_shares")
+    require(shares[7], "p1 = float(d[z > 0.5].mean())")
+    require(shares[8], "p0 = float(d[z <= 0.5].mean())")
+    result = shares[-1].value
+    share = unique(v for k, v in zip(result.keys, result.values)
+                   if ast.literal_eval(k) == "complier_share")
+    yield "def complierShare (p₁ p₀ : ℝ) : ℝ := " + render(share, {"p1": "p₁", "p0": "p₀"})
+
+    panel = function(read("did.py"), "twoway_2x2")
+    for key, expr in [("DxP", "G * P"), ("X", "[G, P, DxP]"),
+                      ("Xm", "np.column_stack([np.ones(len(panel.y))] + X)"),
+                      ("est", 'fit.coef("group x post")')]:
+        require(ast.Expr(binding(panel, key)), expr)
+    absorb = function(read("did.py"), "_absorb")
+    step = unique(s for node in absorb for s in ast.walk(node) if isinstance(s, ast.Assign)
+                  and ast.unparse(s.targets[0]) == "cur" and isinstance(s.value, ast.BinOp))
+    require(step, "cur = cur - _group_means(cur, codes, n)")
+    yield "def withinStep (y groupMean : ℝ) : ℝ := y - groupMean"
+
+    rd = read("rd.py")
+    window = unique(c for c in rd if isinstance(c, ast.ClassDef) and c.name == "_Window")
+    vector = function(window.body, "contrast_vector")
+    require(vector[-3], "c[self.order + 1 + deriv] = 1.0")
+    require(vector[-2], "c[deriv] = -1.0")
+    require(vector[-1], "return c")
+    fit = function(rd, "_rd_fit")
+    require(fit[6], "cvec = win.contrast_vector(deriv)")
+    require(fit[7], "scale = h ** deriv")
+    require(fit[8], "tau = float(cvec @ fit.params) / scale")
+    yield "def rdContrast (r l scale : ℝ) : ℝ := (r - l) / scale"
+
+    summary = function(read("synth.py"), "_summarise")
+    require(summary[5], "att = float(np.mean(gap[post]))")
+    gap = render(binding(summary, "gap"), {"view.y1": "y", "fit.synthetic": "s"})
+    yield f"def synthGap (y s : ℝ) : ℝ := {gap}"
+
+    hajek = function(read("observational.py"), "_hajek")
+    require(hajek[1], "st, sc = float(np.sum(w * t)), float(np.sum(w * (1 - t)))")
+    require(hajek[3], "mu1 = float(np.sum(w * t * y) / st)")
+    require(hajek[4], "mu0 = float(np.sum(w * (1 - t) * y) / sc)")
+    require(hajek[5], "return mu1 - mu0, mu1, mu0")
+    yield "def hajekDiff (treated control : ℝ) : ℝ := treated - control"
+
+
 def ols_kernels():
     """Check the matrix layout and translate each HC residual weight."""
     body = function(read("stats.py"), "ols")
@@ -248,7 +314,7 @@ def generate():
         name = engine + tag
         lines += [f"def {name} ({args} : ℝ) : ℝ :=", f"  {score}",
                   f"def {name}Influence ({inputs} : ℝ) : ℝ := {influence}", ""]
-    for definition in [*scalar_kernels(), *weights(), *ols_kernels()]:
+    for definition in [*scalar_kernels(), *causal_kernels(), *weights(), *ols_kernels()]:
         lines.extend([definition, ""])
     return "\n".join([*lines, "end Capybara", ""])
 
