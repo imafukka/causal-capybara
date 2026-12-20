@@ -1,0 +1,219 @@
+"""Translate selected scalar estimator expressions into Lean over ℝ."""
+
+import argparse
+import ast
+import difflib
+from pathlib import Path
+import re
+
+HERE = Path(__file__).resolve().parent
+ENGINES = HERE.parent / "engines"
+OUTPUT = HERE / "Capybara" / "Extracted.lean"
+OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/"}
+OBS = {"y": "y", "t": "d", "m1": "m₁", "m0": "m₀", "e": "g", "p": "p"}
+ML = {"y": "y", "d": "d", "nu.mu1": "m₁", "nu.mu0": "m₀", "g": "g", "p": "p"}
+
+
+def render(node, names):
+    """Translate a closed arithmetic subset. Treat float casts as identities."""
+    if (isinstance(node, ast.Call) and ast.unparse(node.func) == "float"
+            and len(node.args) == 1 and not node.keywords):
+        return render(node.args[0], names)
+    if (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow)
+            and ast.unparse(node.right) == "2"):
+        return f"({render(node.left, names)} ^ 2)"
+    if isinstance(node, ast.BinOp) and type(node.op) in OPS:
+        return f"({render(node.left, names)} {OPS[type(node.op)]} {render(node.right, names)})"
+    if isinstance(node, ast.Constant) and type(node.value) in (float, int) and node.value in (1, 2):
+        return str(int(node.value))
+    if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and ast.unparse(node) in names:
+        return names[ast.unparse(node)]
+    raise ValueError(f"unrecognised input or operation: {ast.unparse(node)}")
+
+
+def unique(nodes):
+    item, = nodes
+    return item
+
+
+def function(body, name):
+    return unique(n for n in body if isinstance(n, ast.FunctionDef) and n.name == name).body
+
+
+def branch(body):
+    return unique(n for n in body if isinstance(n, ast.If)
+                  and ast.unparse(n.test) == "estimand == 'ATE'")
+
+
+def assignment(stmt, name):
+    if not isinstance(stmt, ast.Assign) or [ast.unparse(t) for t in stmt.targets] != [name]:
+        raise ValueError(f"expected assignment to {name}, got {ast.unparse(stmt)}")
+    return stmt.value
+
+
+def require(stmt, expected):
+    if ast.dump(stmt) != ast.dump(ast.parse(expected).body[0]):
+        raise ValueError(f"expected {expected}, got {ast.unparse(stmt)}")
+
+
+def read(name):
+    return ast.parse((ENGINES / "python" / "capy_py" / name).read_text(encoding="utf-8")).body
+
+
+def python_expressions():
+    obs = branch(function(read("observational.py"), "aipw"))
+    ml = read("causalml.py")
+    irm = branch(function(function(ml, "dml_irm"), "fit"))
+    ate = function(ml, "aipw_scores")
+    att = function(ml, "att_scores")
+    require(ate[1], "g = np.clip(nu.g_hat, 1e-8, 1 - 1e-8)")
+    require(att[1], "g = np.clip(nu.g_hat, 1e-8, 1 - 1e-8)")
+    require(att[2], "p = float(np.mean(d))")
+    require(att[-1], "return psi_b, p")
+    if len(ate) != 3 or len(att) != 7 or not isinstance(ate[-1], ast.Return):
+        raise ValueError("review changes to the ML score helpers")
+    residual = render(assignment(att[-3], "resid0"), ML)
+    for tag, obs_body, ml_body in [("ATE", obs.body, irm.body), ("ATT", obs.orelse, irm.orelse)]:
+        if tag == "ATT":
+            require(obs_body[0], "p = float(np.mean(t))")
+            obs_body = obs_body[1:]
+            require(ml_body[0], "scores, p = att_scores(st.y, st.d, nu)")
+            score = render(assignment(att[-2], "psi_b"), {**ML, "resid0": residual})
+        else:
+            require(ml_body[0], "scores = aipw_scores(st.y, st.d, nu)")
+            score = render(ate[-1].value, ML)
+        raw, avg, influence = obs_body
+        require(avg, "est = float(np.mean(psi_i))")
+        _, avg_ml, influence_ml = ml_body
+        require(avg_ml, "est = float(np.mean(scores))")
+        yield "obs", tag, render(assignment(raw, "psi_i"), OBS), render(
+            assignment(influence, "psi"), {"psi_i": "z", "est": "θ", "p": "p", "t": "d"})
+        yield "ml", tag, score, render(assignment(influence_ml, "infl"), {
+            "scores": "z", "est": "θ", "p": "p", "st.d": "d"})
+
+
+def r_expressions():
+    # Only the single-line arithmetic subset shared by R and Python is accepted.
+    source = (ENGINES / "r/capy.r/R/adapters_obs.R").read_text(encoding="utf-8")
+    _, body = source.split("capy_run_obs_aipw <- function(ctx) {")
+    body = body.split("\n}", 1)[0]
+    block = re.compile(
+        r'^  if \(estimand == "ATE"\) \{\n'
+        r'    psi_i <- (.+)\n    est <- mean\(psi_i\); psi <- (.+)\n'
+        r'  \} else \{\n    p <- mean\(t\)\n'
+        r'    psi_i <- (.+)\n    est <- mean\(psi_i\); psi <- (.+)\n  \}$', re.M)
+    a, az, b, bz = unique(block.findall(body))
+
+    def arithmetic(expr, names):
+        if not re.fullmatch(r"[a-z01_ ()+*/-]+", expr):
+            raise ValueError(f"unsupported R expression: {expr}")
+        return render(ast.parse(expr, mode="eval").body, names)
+
+    for tag, raw, influence in [("ATE", a, az), ("ATT", b, bz)]:
+        yield "r", tag, arithmetic(raw, OBS), arithmetic(
+            influence, {"psi_i": "z", "est": "θ", "p": "p", "t": "d"})
+
+
+def weights():
+    body = function(read("observational.py"), "_weights_for")
+    node = unique(n for n in body if isinstance(n, ast.If)
+                  and ast.unparse(n.test) == "estimand == 'ATE'")
+    values = {"ps": "e", "p": "p"}
+    for mode in ("ATE", "ATT", "ATC", "ATO", "matching"):
+        if ast.dump(node.test) != ast.dump(ast.parse(f"estimand == '{mode}'", mode="eval").body):
+            raise ValueError(f"review weighting branch {mode}")
+        if mode == "matching":
+            require(node.body[0], "m = np.minimum(ps, 1 - ps)")
+            values["m"] = "(min e (1 - e))"
+        calls = [(mode, "e", binding(node.body, "w"))]
+        if mode == "ATE":
+            conditional = node.body[1]
+            if ast.unparse(conditional.test) != "stabilised":
+                raise ValueError("review stabilization switch")
+            require(conditional.body[0], "p = float(np.mean(treated))")
+            calls.append(("Stable", "e p", binding(conditional.body, "w")))
+        for tag, args, call in calls:
+            if ast.unparse(call.func) != "np.where" or call.keywords:
+                raise ValueError("expected np.where")
+            test, a, b = call.args
+            if ast.unparse(test) != "treated":
+                raise ValueError("review treatment mask")
+            suffix = "Matching" if tag == "matching" else tag
+            pair = f"⟨{render(a, values)}, {render(b, values)}⟩"
+            yield f"def weight{suffix} ({args} : ℝ) : LeanEconometrics.Weighting.Weights := {pair}"
+        node, = node.orelse
+
+
+def scalar_kernels():
+    """Additional scalar expressions used by the RCT, RD, DiD and mediation adapters."""
+    for module, name, prefix, estimate, variance, inputs in [
+        ("rct.py", "cace", "cace", "cace_est", "var_cace",
+         {"itt_y": "y", "itt_d": "d", "var_y": "vy", "var_d": "vd", "cov_yd": "cov"}),
+        ("rd.py", "_local_wald", "fuzzy", "ratio", "var",
+         {"num": "y", "den": "d", "v_y": "vy", "v_d": "vd", "c_yd": "cov"}),
+    ]:
+        body = function(read(module), name)
+        value = render(binding(body, estimate), inputs)
+        var = render(binding(body, variance), {**inputs, estimate: "effect"})
+        yield f"def {prefix} (y d : ℝ) : ℝ := {value}"
+        yield f"def {prefix}Var (vy vd cov effect d : ℝ) : ℝ :=\n  {var}"
+
+    product = binding(function(read("survival.py"), "km_curve"), "survival")
+    if ast.unparse(product.func) != "np.cumprod" or product.keywords:
+        raise ValueError("review Kaplan-Meier accumulation")
+    term, = product.args
+    expr = render(term, {"deaths": "d", "at_risk": "r"})
+    yield f"def kmFactor (d r : ℝ) : ℝ := {expr}"
+
+    body = function(read("longitudinal.py"), "_decompose")
+    result = body[-1].value
+    entries = dict(zip([ast.literal_eval(k) for k in result.keys], result.values, strict=True))
+    arms = {"y11": "a", "y10": "b", "y01": "c", "y00": "d"}
+    parts = [render(entries[k], arms) for k in
+             ("total", "direct_pure", "indirect_total", "direct_total", "indirect_pure")]
+    yield "def mediation (a b c d : ℝ) : LeanEconometrics.Mediation.Effects :=\n  ⟨" + ", ".join(parts) + "⟩"
+
+    body = function(read("did.py"), "twoway_2x2")
+    cells = {f"m['{group}', '{period}']": g + t
+             for group, g in [("Treated", "t"), ("Comparison", "c")]
+             for period, t in [("After", "₁"), ("Befor", "₀")]}
+    changes = {key: render(binding(body, key), cells) for key in ("d_treated", "d_control")}
+    caption = unique(kw.value for kw in binding(body, "cells_art").keywords if kw.arg == "caption")
+    *_, difference = [v.value for v in caption.values if isinstance(v, ast.FormattedValue)]
+    yield "def didCaption (t₁ t₀ c₁ c₀ : ℝ) : ℝ := " + render(difference, changes)
+
+
+def binding(body, name):
+    return unique(n.value for n in body if isinstance(n, ast.Assign)
+                  and [ast.unparse(t) for t in n.targets] == [name])
+
+
+def generate():
+    lines = ["module", "", "public import LeanEconometrics.Contrasts",
+             "public import LeanEconometrics.Weighting", "",
+             "-- Generated by extract.py from Python and R. Review changes before rebuilding.",
+             "@[expose] public section", "noncomputable section", "namespace Capybara", ""]
+    for engine, tag, score, influence in [*python_expressions(), *r_expressions()]:
+        args = "y d g m₁ m₀" if tag == "ATE" else "y d g m₀ p"
+        inputs = "z θ" if tag == "ATE" else "z d p θ"
+        name = engine + tag
+        lines += [f"def {name} ({args} : ℝ) : ℝ :=", f"  {score}",
+                  f"def {name}Influence ({inputs} : ℝ) : ℝ := {influence}", ""]
+    for definition in [*scalar_kernels(), *weights()]:
+        lines.extend([definition, ""])
+    return "\n".join([*lines, "end Capybara", ""])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="regenerate the checked-in definitions")
+    args = parser.parse_args()
+    generated = generate()
+    if args.write:
+        OUTPUT.write_text(generated, encoding="utf-8")
+    else:
+        saved = OUTPUT.read_text(encoding="utf-8")
+        if saved != generated:
+            print("".join(difflib.unified_diff(saved.splitlines(True), generated.splitlines(True),
+                                               "checked in", "from source")))
+            raise SystemExit("Source expressions changed. Review the diff before using --write.")

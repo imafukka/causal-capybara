@@ -374,6 +374,12 @@ gap between it and the g-formula on a shared forest plot reads as a disagreement
 
 ## Testing
 
+<!-- Modified for the LeanEconometrics contribution. -->
+The optional [Lean 4 verification package](verification/README.md) checks selected
+estimator identities, registry consistency and concrete results from all 70 Python
+adapters. Its coverage table lists the assumptions and limits of each claim.
+Lean is only needed to replay these checks.
+
 On Windows, run the suite from the repository root in PowerShell:
 
 ```powershell
