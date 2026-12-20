@@ -36,9 +36,15 @@ the project-specific proofs and snapshots.
 
 See the [causal identification guide](CAUSAL.md) for precise assumptions,
 the matching-weights counterexample and reproducible numerical examples.
+The [additional proofs and benchmarks](MODERN.md) cover staggered adoption,
+partial linear DML, discrete survival and Fisher tests.
 
 | Code or method | What Lean checks | Required interpretation |
 | --- | --- | --- |
+| Staggered DiD | [Signed weights and group-time aggregation](LeanEconometrics/Staggered.lean). | Orthogonal untreated outcome for TWFE. Parallel trends and no anticipation per group-time comparison. |
+| Partial linear DML | [Moment root, orthogonality and variance weighting](LeanEconometrics/PartialLinear.lean). | Positive residual variance, centered oracle residuals within strata. |
+| Product limits and RMST | [Discrete survival identification](LeanEconometrics/ProductLimit.lean). | Positive risk sets and a common retention factor for risk and event masses. |
+| Randomization inference | [Finite rank validity and plus-one correction](LeanEconometrics/Fisher.lean). | Uniform distinguished index under the null, inclusive ties, finite scores. |
 | RCT, binary encouragement, IV and 2SLS | [Randomization](LeanEconometrics/Randomization.lean) and [instruments](LeanEconometrics/Instruments.lean). Finite-population unbiasedness, LATE and linear IV moments. | Fixed sizes and equal marginal assignment probabilities for RCT. Monotonicity, exclusion and positive complier mass for LATE. Rank conditions for matrix 2SLS. |
 | DiD, fixed effects and synthetic controls | [DiD error and adjustment](LeanEconometrics/Panel.lean), [absorption and donor predictions](LeanEconometrics/Controls.lean). | Fixed group composition for DiD. Full-rank dummy basis for absorption. Convex weights for the donor range. |
 | Matching and IPW | [Reuse, imputation error, weighted slope and population targets](LeanEconometrics/Matching.lean). | Matched focal population for nearest neighbors. Overlap, correct propensities and conditional mean exchangeability for causal weighting. |
@@ -77,7 +83,7 @@ et al. (2018) for AIPW.
 ## What the checks do
 
 1. [extract.py](extract.py) reads selected Python syntax trees and a restricted
-   arithmetic block in the R source. It compares 34 [scalar or structured
+   arithmetic block in the R source. It compares 40 [scalar or structured
    definitions](Capybara/Extracted.lean) with the checked-in snapshot.
    [Capybara.lean](Capybara.lean) proves agreement with the independent
    definitions. Floating casts are treated as identities, vector operations
