@@ -19,3 +19,7 @@ public import LeanEconometrics.Staggered
 public import LeanEconometrics.PartialLinear
 public import LeanEconometrics.ProductLimit
 public import LeanEconometrics.Fisher
+public import LeanEconometrics.Targeting
+public import LeanEconometrics.Mediation
+public import LeanEconometrics.Forest
+public import LeanEconometrics.Sensitivity

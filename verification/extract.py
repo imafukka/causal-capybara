@@ -309,6 +309,75 @@ else:
     yield f"def fisherP (k B : ℝ) : ℝ := {value}"
 
 
+def review_kernels():
+    """Scalar translations and checked templates of array reductions."""
+    sensitivity = read("sensitivity.py")
+    bias = function(sensitivity, "ch_bias")
+    require(bias[-1], """return math.sqrt(r2yz_dx * r2dz_x / (1.0 - r2dz_x)) * float(se) * math.sqrt(float(dof))""")
+    yield """def chBias (x y se df : ℝ) : ℝ :=
+  Real.sqrt (y * x / (1 - x)) * se * Real.sqrt df"""
+    partial = function(sensitivity, "ch_partial_r2")
+    require(partial[1], "t2 = float(t_stat) ** 2")
+    value = render(partial[-1].value, {"t2": "(t ^ 2)", "dof": "df"})
+    yield f"def chPartial (t df : ℝ) : ℝ := {value}"
+
+    risk = function(sensitivity, "e_value")
+    require(risk[-2], "if rr < 1.0: rr = 1.0 / rr")
+    require(risk[-1], "return float(rr + math.sqrt(rr * (rr - 1.0)))")
+    yield "def riskThreshold (r : ℝ) : ℝ := r + Real.sqrt (r * (r - 1))"
+    ranks = function(sensitivity, "rosenbaum_bound")
+    loop = unique(n for n in ranks if isinstance(n, ast.For))
+    hi, lo = (render(n, {"gamma": "g"}) for n in loop.iter.elts)
+    yield f"def rankUpper (g : ℝ) : ℝ := {hi}"
+    yield f"def rankLower (g : ℝ) : ℝ := {lo}"
+
+    med = function(read("longitudinal.py"), "_decompose")
+    for stmt, (a, b) in zip(med[:-1], [(1, 1), (1, 0), (0, 1), (0, 0)], strict=True):
+        require(stmt, f"y{a}{b} = _arm_mean(setup, models, {a}, {b}, rng=rng, draws=draws)")
+
+    ml = read("causalml.py")
+    fit = function(function(ml, "tmle"), "fit")
+    covariate, estimate = [n for n in fit if isinstance(n, ast.If)
+                           and ast.unparse(n.test) == "estimand == 'ATE'"]
+    for tag, block in [("ATE", covariate.body), ("ATT", covariate.orelse)]:
+        names = {"st.d": "d", "g": "g", "p_treated": "p"}
+        h = render(binding(block, "H"), names)
+        args = "d g" if tag == "ATE" else "d g p"
+        yield f"def tmle{tag}H ({args} : ℝ) : ℝ := {h}"
+    require(ast.Expr(binding(fit, "resid")), "H * (ystar - qas)")
+    require(estimate.body[0], "psi_star = float(np.mean(contrast))")
+    require(estimate.orelse[0], "psi_star = float(np.mean(st.d * contrast) / p_treated)")
+    require(estimate.body[1], "score = (contrast + resid) * scale")
+    require(estimate.orelse[1], "score = (resid + (st.d / p_treated) * contrast) * scale")
+    for block in (estimate.body, estimate.orelse):
+        require(block[2], "est = psi_star * scale")
+    require(estimate.body[-1], "infl = score - est")
+    require(estimate.orelse[-1], "infl = score - (st.d / p_treated) * est")
+    newton = unique(n for n in function(ml, "fluctuate") if isinstance(n, ast.For))
+    require(newton.body[0], "p = _expit_np(offset + eps * H)")
+    require(newton.body[4], "step = score / info")
+    for name in ("score", "info"):
+        reduction = binding(newton.body, name)
+        match reduction:
+            case ast.Call(func=ast.Name(id="float"), keywords=[], args=[
+                    ast.Call(func=ast.Attribute(value=ast.Name(id="np"), attr="sum"),
+                             args=[term], keywords=[])]):
+                formula = render(term, {"H": "h", "ystar": "y", "p": "p"})
+            case _:
+                raise ValueError(f"review targeting reduction for {name}")
+        args = "h y p" if name == "score" else "h p"
+        yield f"def tmle{name.title()} ({args} : ℝ) : ℝ := {formula}"
+
+    forest = function(ml, "honest_causal_forest")
+    tree = unique(n for n in forest if isinstance(n, ast.For))
+    require(ast.Expr(binding(tree.body, "num")),
+            "np.bincount(nodes[j2], weights=(y_res[j2] * d_res[j2]), minlength=nn)")
+    require(ast.Expr(binding(tree.body, "den")),
+            "np.bincount(nodes[j2], weights=(d_res[j2] ** 2), minlength=nn)")
+    leaf = render(binding(tree.body, "value[ok]"), {"num[ok]": "num", "den[ok]": "den"})
+    yield f"def forestLeaf (num den : ℝ) : ℝ := {leaf}"
+
+
 def ols_kernels():
     """Check the matrix layout and translate each HC residual weight."""
     body = function(read("stats.py"), "ols")
@@ -369,7 +438,8 @@ def generate():
         name = engine + tag
         lines += [f"def {name} ({args} : ℝ) : ℝ :=", f"  {score}",
                   f"def {name}Influence ({inputs} : ℝ) : ℝ := {influence}", ""]
-    for definition in [*scalar_kernels(), *causal_kernels(), *modern_kernels(), *weights(), *ols_kernels()]:
+    for definition in [*scalar_kernels(), *causal_kernels(), *modern_kernels(),
+                       *review_kernels(), *weights(), *ols_kernels()]:
         lines.extend([definition, ""])
     return "\n".join([*lines, "end Capybara", ""])
 

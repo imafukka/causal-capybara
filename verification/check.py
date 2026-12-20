@@ -21,9 +21,12 @@ if __name__ == "__main__":
     run(sys.executable, "test_regression.py")
     run(sys.executable, "test_causal.py")
     run(sys.executable, "test_modern.py")
+    run(sys.executable, "test_review.py")
+    run(sys.executable, "method_audit.py")
     run(sys.executable, "registry.py")
     run("lake", "--wfail", "build")
     run("lake", "env", "lean", "-DwarningAsError=true", "Audit.lean")
+    run("lake", "env", "lean", "-DwarningAsError=true", ".lake/MethodClaims.lean")
     for lib in ("LeanEconometrics", "Capybara"):
         for src in [HERE / f"{lib}.lean", *sorted((HERE / lib).rglob("*.lean"))]:
             name = ".".join(src.relative_to(HERE).with_suffix("").parts)

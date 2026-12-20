@@ -97,6 +97,34 @@ theorem fisher_rank {ι : Type*} [DecidableEq ι] (s : Finset ι) (T : ι → �
     fisherP (Fisher.extreme s T i).card s.card = Fisher.p (insert i s) T i :=
   (Fisher.rank_identity s T i hi).symm
 
+theorem ch_matches : chBias = Sensitivity.bias ∧ chPartial = Sensitivity.partialR2 := ⟨rfl, rfl⟩
+
+theorem risk_matches (r x : ℝ) (hr : 1 ≤ r) (hx : 1 ≤ x) :
+    r ≤ Sensitivity.joint x ↔ riskThreshold r ≤ x :=
+  Sensitivity.eValue_threshold r x hr hx
+
+theorem ranks_match : rankUpper = Sensitivity.upper ∧ rankLower = Sensitivity.lower :=
+  ⟨rfl, rfl⟩
+
+theorem targeting_matches :
+    tmleATEH = TMLE.ateH ∧ tmleATTH = TMLE.attH ∧ tmleScore = TMLE.score ∧
+    tmleInfo = TMLE.info := ⟨rfl, rfl, rfl, rfl⟩
+
+theorem targeted_ate (d g y q₁ q₀ : ℝ) (hd : d = 0 ∨ d = 1) :
+    (q₁ - q₀) + tmleScore (tmleATEH d g) y (d*q₁ + (1-d)*q₀) = ate y d g q₁ q₀ :=
+  TMLE.ate_score d g y q₁ q₀ hd
+
+theorem targeted_att (d g p y q₁ q₀ : ℝ) (hd : d = 0 ∨ d = 1) :
+    tmleScore (tmleATTH d g p) y (d*q₁ + (1-d)*q₀) + d / p * (q₁-q₀) = att y d g q₀ p :=
+  TMLE.att_score d g p y q₁ q₀ hd
+
+theorem leaf_optimum {ι : Type*} (s : Finset ι) (d y : ι → ℝ)
+    (hd : 0 < Forest.energy s d) (b : ℝ)
+    (hb : b ≠ forestLeaf (Forest.numerator s d y) (Forest.energy s d)) :
+    Forest.loss s d y (forestLeaf (Forest.numerator s d y) (Forest.energy s d)) <
+      Forest.loss s d y b :=
+  Forest.unique s d y hd b hb
+
 theorem hc_weights_match : hcWeight = Robust.omega := rfl
 
 variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
