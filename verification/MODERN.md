@@ -131,3 +131,23 @@ With four treated outcomes all equal to one and four control outcomes all
 equal to zero, the observed Welch statistic has a zero denominator. In the
 same seeded simulation the upstream adapter reports success with p = 0.01.
 The observed score must be finite for the rank argument above.
+
+## Changes in this version
+
+The binary PLR diagnostic and question now explain variance weighting.
+The adapter keeps the requested ATE code under its constant-effect model.
+The numerical fit is unchanged.
+
+The Fisher adapter rejects an undefined observed statistic, describes the
+selected tail, labels the interval inversion as two-sided and reports the
+Monte Carlo resolution separately from the enumeration lower bound. The
+existing field `smallest_possible_p` stores the grid resolution, which may
+be unattainable when scores tie. Its companion `enumeration_lower_bound`
+is the reciprocal assignment count when the count is finite.
+
+The Python snippet accompanying the result now replays the same adapter
+with the saved sample settings, roles, methods, options and seed. It requires
+the same capy_py installation and original data.parquet file.
+[Regression tests](../tests/python/test_fisher_reporting.py) execute the
+snippet for clustered assignments within blocks and check the reported
+probability. The separate project-wide exports are unchanged.

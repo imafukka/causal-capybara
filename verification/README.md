@@ -4,7 +4,8 @@ This package adds optional verification to the full Causal Capybara source tree.
 It was developed against [e6ea8f3](https://github.com/HYHBalci/causal-capybara/tree/e6ea8f39c900bd28ffb86a9d2efdb53d51661874).
 This branch also includes a [numerical fix for stats.ols](REGRESSION.md#change-in-this-branch)
 and a [correction to the matching-weight target](CAUSAL.md#matching-weights-and-att).
-Both changes have regression tests. Lean remains optional for running the application.
+It also updates [Fisher inference and PLR interpretation](MODERN.md#changes-in-this-version).
+Lean remains optional for running the application.
 
 **Scope**. Lean proves identities for selected real-valued formulas, checks the
 registry and validates specific outputs from every Python adapter. The rest of

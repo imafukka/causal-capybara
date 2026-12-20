@@ -381,6 +381,8 @@ adapters. Its coverage table lists the assumptions and limits of each claim.
 Lean is only needed to replay these checks. This version also corrects
 [OLS under changes of units](verification/REGRESSION.md#change-in-this-branch)
 and the [matching-weight result label](verification/CAUSAL.md#matching-weights-and-att).
+The [causal inference notes](verification/MODERN.md) describe the TWFE sign reversal,
+Fisher test fixes and interpretation of the partially linear score.
 
 On Windows, run the suite from the repository root in PowerShell:
 
