@@ -321,6 +321,15 @@ def review_kernels():
     value = render(partial[-1].value, {"t2": "(t ^ 2)", "dof": "df"})
     yield f"def chPartial (t df : ℝ) : ℝ := {value}"
 
+    robustness = function(sensitivity, "robustness_value")
+    require(ast.Expr(binding(robustness, "rv")),
+            "fqa / (0.5 * math.hypot(fqa, 2.0) + 0.5 * fqa)")
+    critical = unique(n for n in robustness if isinstance(n, ast.If)
+                      and ast.unparse(n.test) == "f_crit > 0 and fq > 1.0 / f_crit")
+    require(critical.body[0], "ratio = f_crit / fq")
+    require(critical.body[1], "rv = (1.0 - ratio) * (1.0 + ratio) / (1.0 + (1.0 / fq) ** 2)")
+    yield "def stableRV (f : ℝ) : ℝ := f / (Real.sqrt (f^2 + 4) / 2 + f / 2)"
+
     risk = function(sensitivity, "e_value")
     require(risk[-2], "if rr < 1.0: rr = 1.0 / rr")
     require(risk[-1], "return float(rr + math.sqrt(rr * (rr - 1.0)))")
@@ -370,6 +379,20 @@ def review_kernels():
 
     forest = function(ml, "honest_causal_forest")
     tree = unique(n for n in forest if isinstance(n, ast.For))
+    for key, expression in [
+        ("split_den", "float(np.mean(d_res[j1] ** 2))"),
+        ("split_tau", "float(np.mean(d_res[j1] * y_res[j1]) / split_den)"),
+        ("est_den", "float(np.sum(d_res[j2] ** 2))"),
+        ("fallback", "float(np.sum(y_res[j2] * d_res[j2]) / est_den)"),
+        ("value", "np.full(nn, fallback)"),
+    ]:
+        require(ast.Expr(binding(tree.body, key)), expression)
+    train = unique(n for n in tree.body if isinstance(n, ast.Expr)
+                   and isinstance(n.value, ast.Call) and ast.unparse(n.value.func) == "tree.fit")
+    require(train, "tree.fit(X[j1], rho)")
+    label = render(binding(tree.body, "rho"), {"d_res[j1]": "d", "y_res[j1]": "y",
+                                               "split_tau": "b", "split_den": "den"})
+    yield f"def splitLabel (d y b den : ℝ) : ℝ := {label}"
     require(ast.Expr(binding(tree.body, "num")),
             "np.bincount(nodes[j2], weights=(y_res[j2] * d_res[j2]), minlength=nn)")
     require(ast.Expr(binding(tree.body, "den")),

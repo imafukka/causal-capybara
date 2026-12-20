@@ -97,6 +97,11 @@ theorem fisher_rank {ι : Type*} [DecidableEq ι] (s : Finset ι) (T : ι → �
     fisherP (Fisher.extreme s T i).card s.card = Fisher.p (insert i s) T i :=
   (Fisher.rank_identity s T i hi).symm
 
+theorem stable_matches (f : ℝ) (hf : 0 ≤ f) : stableRV f = Sensitivity.raw f :=
+  (Sensitivity.rationalize f hf).symm
+
+theorem split_matches : splitLabel = PLR.influence := rfl
+
 theorem ch_matches : chBias = Sensitivity.bias ∧ chPartial = Sensitivity.partialR2 := ⟨rfl, rfl⟩
 
 theorem risk_matches (r x : ℝ) (hr : 1 ≤ r) (hx : 1 ≤ x) :

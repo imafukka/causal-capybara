@@ -20,7 +20,8 @@ if __name__ == "__main__":
     run(sys.executable, "test_verification.py")
     run(sys.executable, "test_regression.py")
     run(sys.executable, "-m", "pytest", "-q", "../tests/python/test_ols_units.py",
-        "../tests/python/test_matching_target.py", "../tests/python/test_fisher_reporting.py")
+        "../tests/python/test_matching_target.py", "../tests/python/test_fisher_reporting.py",
+        "../tests/python/test_forest_isolation.py", "../tests/python/test_sensitivity_extremes.py")
     run(sys.executable, "test_causal.py")
     run(sys.executable, "test_modern.py")
     run(sys.executable, "test_review.py")

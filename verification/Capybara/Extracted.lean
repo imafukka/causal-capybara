@@ -84,6 +84,8 @@ def chBias (x y se df : ℝ) : ℝ :=
 
 def chPartial (t df : ℝ) : ℝ := ((t ^ 2) / ((t ^ 2) + df))
 
+def stableRV (f : ℝ) : ℝ := f / (Real.sqrt (f^2 + 4) / 2 + f / 2)
+
 def riskThreshold (r : ℝ) : ℝ := r + Real.sqrt (r * (r - 1))
 
 def rankUpper (g : ℝ) : ℝ := (g / (1 + g))
@@ -97,6 +99,8 @@ def tmleATTH (d g p : ℝ) : ℝ := ((d - (((1 - d) * g) / (1 - g))) / p)
 def tmleScore (h y p : ℝ) : ℝ := (h * (y - p))
 
 def tmleInfo (h p : ℝ) : ℝ := (((h * h) * p) * (1 - p))
+
+def splitLabel (d y b den : ℝ) : ℝ := ((d * (y - (b * d))) / den)
 
 def forestLeaf (num den : ℝ) : ℝ := (num / den)
 
