@@ -1963,8 +1963,8 @@ def honest_causal_forest(
        the tree's shape -- supplies the leaf estimates. That is honesty.
     3. A leaf estimate is the local R-learner solution
        sum(Y~ D~) / sum(D~^2) over the estimating half of that leaf.
-    4. A unit's effect is averaged over the trees that never saw it at all
-       (out of bag), so no unit's own outcome inflates its own prediction.
+    4. Average over trees excluding the unit. When there are none, flag the
+       in-sample fallback. The isolation applies to the supplied residuals.
 
     The simplification against grf: the splitting labels are the gradient of the
     local moment condition taken once at the root, not recomputed at every node.
@@ -1978,7 +1978,8 @@ def honest_causal_forest(
             detail="This is a positivity failure: the confounders predict treatment almost exactly.",
         )
     tau_global = float(np.mean(d_res * y_res) / den_all)
-    rho = d_res * (y_res - tau_global * d_res) / den_all
+    # tau_global is only a diagnostic. Splits and fallback predictions must
+    # not depend on outcomes outside their respective subsamples.
 
     rng = np.random.default_rng(int(seed))
     oob_sum = np.zeros(n)
@@ -2003,24 +2004,31 @@ def honest_causal_forest(
         j1, j2 = sub[:cut], sub[cut:]
         if j1.size < max(2 * min_leaf, 4) or j2.size < max(min_leaf, 2):
             continue
+        split_den = float(np.mean(d_res[j1] ** 2))
+        est_den = float(np.sum(d_res[j2] ** 2))
+        if split_den <= 1e-12 or est_den <= 1e-10:
+            continue
+        split_tau = float(np.mean(d_res[j1] * y_res[j1]) / split_den)
+        rho = d_res[j1] * (y_res[j1] - split_tau * d_res[j1]) / split_den
+        fallback = float(np.sum(y_res[j2] * d_res[j2]) / est_den)
         tree = DecisionTreeRegressor(
             min_samples_leaf=int(min_leaf),
             max_depth=(int(max_depth) if max_depth else None),
             max_features=max_features,
             random_state=int(seed) + 7919 * (b + 1),
         )
-        tree.fit(X[j1], rho[j1])
+        tree.fit(X[j1], rho)
         nodes = tree.apply(X)
         nn = int(tree.tree_.node_count)
         num = np.bincount(nodes[j2], weights=(y_res[j2] * d_res[j2]), minlength=nn)
         den = np.bincount(nodes[j2], weights=(d_res[j2] ** 2), minlength=nn)
         cnt = np.bincount(nodes[j2], minlength=nn)
-        value = np.full(nn, tau_global)
+        value = np.full(nn, fallback)
         ok = (cnt >= max(int(min_leaf), 2)) & (den > 1e-10)
         value[ok] = num[ok] / den[ok]
-        used = np.unique(nodes[j2])
-        n_leaves += int(used.size)
-        n_fallback += int(np.sum(~ok[used]))
+        leaves = tree.tree_.children_left == -1
+        n_leaves += int(leaves.sum())
+        n_fallback += int(np.sum(leaves & ~ok))
         preds = value[nodes]
         if oob.size:
             oob_sum[oob] += preds[oob]
@@ -2032,9 +2040,8 @@ def honest_causal_forest(
 
     if n_grown == 0:
         raise DataError(
-            "The sample is too small to grow an honest forest: every tree would have fewer rows "
-            "than one leaf needs.",
-            detail="Lower the minimum leaf size, or use a method that does not split the sample twice.",
+            "No tree had enough rows and residual treatment variation in both subsamples.",
+            detail="Check the minimum leaf size and residual treatment variation.",
         )
     tau_in = all_sum / max(all_cnt, 1)
     tau = np.where(oob_cnt > 0, oob_sum / np.maximum(oob_cnt, 1.0), tau_in)
@@ -2138,7 +2145,7 @@ def causal_forest(ctx: RunContext) -> dict[str, Any]:
              "value": forest["subsample_size"] - forest["split_half"]},
             {"setting": "Average out-of-bag trees per unit", "value": round(forest["mean_oob_trees"], 1)},
             {"setting": "Units with no out-of-bag tree", "value": forest["n_without_oob"]},
-            {"setting": "Leaves falling back to the overall effect",
+            {"setting": "Leaves using the estimation subsample slope",
              "value": f"{forest['leaf_fallback_share']:.1%}"},
         ],
         columns=["setting", "value"], explain_key="diagnostic.forest_honesty",
@@ -2153,7 +2160,7 @@ def causal_forest(ctx: RunContext) -> dict[str, Any]:
             "tree's shape -- supplied the leaf estimates. Each unit's effect averages the "
             f"{forest['mean_oob_trees']:.0f} trees on average that never saw it. "
             f"{forest['leaf_fallback_share']:.1%} of leaves had too little residual treatment "
-            "variation to estimate on their own and fell back to the overall effect."
+            "variation or too few rows and used the slope over the estimation subsample."
         ),
         worry_when="A large share of leaves falling back, or units with no out-of-bag tree: then the "
                    "per-unit effects are mostly the overall effect wearing a disguise. Honesty costs "
@@ -2208,7 +2215,8 @@ def causal_forest(ctx: RunContext) -> dict[str, Any]:
         "  2. Every tree draws a subsample WITHOUT replacement and cuts it in half. One half",
         "     chooses the splits; the other half, which never touched the tree's shape, supplies",
         "     the leaf estimates. A leaf's effect is sum(Y~ D~) / sum(D~^2) over that half.",
-        "  3. A unit's effect averages only the trees whose subsample excluded it entirely.",
+        "  3. Average trees excluding the unit. With no such tree, use its in-sample prediction.",
+        "     Small leaves use the pooled slope from the estimation subsample of that tree.",
         "",
         "Simplification against grf: the splitting labels are the gradient of the local moment",
         "condition taken once at the root rather than recomputed at every node, and there is no",
