@@ -1704,7 +1704,8 @@ def dml_plr(ctx: RunContext) -> dict[str, Any]:
     estimand = "ATE" if binary else "dose_response"
     _set_estimand(
         rb, estimand, st,
-        None if binary else
+        (f"What is the effect of {st.treat_col} on {st.out_col}, weighted by conditional "
+         "treatment variance? This equals the ATE under a constant effect.") if binary else
         f"If the dose of {st.treat_col} rose by one unit, how would average {st.out_col} change?",
     )
 
@@ -1772,8 +1773,9 @@ def dml_plr(ctx: RunContext) -> dict[str, Any]:
         status="info",
         summary="The partially linear model writes the outcome as tau*D plus a flexible function of "
                 "the confounders. That forces one effect on everyone; with a binary treatment the "
-                "number it recovers is a variance-weighted average effect, which equals the ATE "
-                "only when the effect really is constant.",
+                "number it recovers is a variance-weighted average effect. It equals the ATE "
+                "when effects are constant or when conditional treatment variance is constant. "
+                "With heterogeneous effects the two averages can differ.",
         worry_when="The calibration diagnostic suggests variation requiring independent assessment. Then read the interactive "
                    "regression model (ml.dml_irm) instead, which targets the ATE directly.",
         explain_key="diagnostic.constant_effect",
@@ -1781,8 +1783,8 @@ def dml_plr(ctx: RunContext) -> dict[str, Any]:
     )
     if binary:
         rb.add_warning(
-            "The partially linear model reports a variance-weighted effect, not the ATE, when the "
-            "effect varies across units. ml.dml_irm targets the ATE without that restriction.",
+            "The variance-weighted effect can differ from the ATE when effects vary across "
+            "units. ml.dml_irm targets the ATE without a constant-effect restriction.",
             level="info", code="plr_weighting",
         )
 
