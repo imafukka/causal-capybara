@@ -115,6 +115,13 @@ The numerical regression example uses 40 rows per stratum, with respectively
 10 and 30 treated units. Within each stratum the noise has mean 1/2 in both
 arms. The fitted propensity can introduce small deviations from the exact targets.
 
+In this version the Python result reports ATM for the population targeted
+by matching weights. This is a result label accepted by the result schema.
+The input specification and numerical estimates are unchanged. The
+[adapter regression test](../tests/python/test_matching_target.py) checks both
+the estimate and its interpretation. Nearest-neighbor matching has its own
+estimand and is unaffected.
+
 ## Regression discontinuity and synthetic controls
 
 [Discontinuity.lean](LeanEconometrics/Discontinuity.lean) proves that the

@@ -378,7 +378,9 @@ gap between it and the g-formula on a shared forest plot reads as a disagreement
 The optional [Lean 4 verification package](verification/README.md) checks selected
 estimator identities, registry consistency and concrete results from all 70 Python
 adapters. Its coverage table lists the assumptions and limits of each claim.
-Lean is only needed to replay these checks.
+Lean is only needed to replay these checks. This version also corrects
+[OLS under changes of units](verification/REGRESSION.md#change-in-this-branch)
+and the [matching-weight result label](verification/CAUSAL.md#matching-weights-and-att).
 
 On Windows, run the suite from the repository root in PowerShell:
 
