@@ -36,8 +36,15 @@ the project-specific proofs and snapshots.
 
 ## Coverage by claim
 
+See the [causal identification guide](CAUSAL.md) for precise assumptions,
+the matching-weights counterexample and reproducible numerical examples.
+
 | Code or method | What Lean checks | Required interpretation |
 | --- | --- | --- |
+| RCT, binary encouragement, IV and 2SLS | [Randomization](LeanEconometrics/Randomization.lean) and [instruments](LeanEconometrics/Instruments.lean). Finite-population unbiasedness, LATE and linear IV moments. | Fixed sizes and equal marginal assignment probabilities for RCT. Monotonicity, exclusion and positive complier mass for LATE. Rank conditions for matrix 2SLS. |
+| DiD, fixed effects and synthetic controls | [DiD error and adjustment](LeanEconometrics/Panel.lean), [absorption and donor predictions](LeanEconometrics/Controls.lean). | Fixed group composition for DiD. Full-rank dummy basis for absorption. Convex weights for the donor range. |
+| Matching and IPW | [Reuse, imputation error, weighted slope and population targets](LeanEconometrics/Matching.lean). | Matched focal population for nearest neighbors. Overlap, correct propensities and conditional mean exchangeability for causal weighting. |
+| Sharp RD | [Boundary limits and local contrasts](LeanEconometrics/Discontinuity.lean). | Continuity at the threshold for identification. Exact local model and full weighted rank for coefficient reproduction. |
 | [observational.py](../engines/python/capy_py/observational.py) · `aipw`, [causalml.py](../engines/python/capy_py/causalml.py) · `aipw_scores`, `att_scores`, `dml_irm`, [adapters_obs.R](../engines/r/capy.r/R/adapters_obs.R) · `capy_run_obs_aipw` | [ATE and ATT scores](LeanEconometrics/AIPW.lean), influence centering, exact bias factorizations and double robustness across finite strata. [Causal interpretation](LeanEconometrics/Identification.lean) adds missing potential-outcome means. | Binary treatment, fixed predictions per stratum, overlap and valid denominators. Causal interpretation also needs consistency and conditional mean exchangeability. |
 | [observational.py](../engines/python/capy_py/observational.py) · `_weights_for` | [Arm weights](LeanEconometrics/Weighting.lean) for ATE, stabilized ATE, ATT, ATC, overlap and matching. Balance, common rescaling and standardized contrast. | Correct effective propensity strictly between zero and one for the balance claim. Positive target mass for a statistical mean. Survey weights and fitting are outside the extraction. |
 | [rct.py](../engines/python/capy_py/rct.py) · `cace` and [rd.py](../engines/python/capy_py/rd.py) · `_local_wald` | [Wald ratio and variance](LeanEconometrics/Contrasts.lean), complier-mixture identity, direct-jump bias and variance nonnegativity. | Nonzero first stage for ratios. The complier identity assumes unchanged always- and never-taker contributions and no defiers. The variance lemma uses positive first-stage variance and a positive semidefinite covariance matrix. |
@@ -72,7 +79,7 @@ et al. (2018) for AIPW.
 ## What the checks do
 
 1. [extract.py](extract.py) reads selected Python syntax trees and a restricted
-   arithmetic block in the R source. It compares 27 [scalar or structured
+   arithmetic block in the R source. It compares 34 [scalar or structured
    definitions](Capybara/Extracted.lean) with the checked-in snapshot.
    [Capybara.lean](Capybara.lean) proves agreement with the independent
    definitions. Floating casts are treated as identities, vector operations
