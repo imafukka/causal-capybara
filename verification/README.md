@@ -37,6 +37,11 @@ the project-specific proofs and snapshots.
 
 ## Coverage by claim
 
+The [complete index of Python adapters](COVERAGE.md) distinguishes
+method-specific results, shared calculations and concrete fixtures.
+The [sensitivity, mediation, TMLE and forest guide](REVIEW.md) describes the
+newest statements and two reproducible counterexamples.
+
 See the [causal identification guide](CAUSAL.md) for precise assumptions,
 the matching-weights counterexample and reproducible numerical examples.
 The [additional proofs and benchmarks](MODERN.md) cover staggered adoption,
@@ -44,6 +49,10 @@ partial linear DML, discrete survival and Fisher tests.
 
 | Code or method | What Lean checks | Required interpretation |
 | --- | --- | --- |
+| Sensitivity | [Bias, robustness, E-value and odds](LeanEconometrics/Sensitivity.lean). | Effective partial R² values, positive degrees of freedom, oriented risk ratios. |
+| Mediation | [Controlled effects, interaction and covariance](LeanEconometrics/Mediation.lean). | Binary mediator for the covariance result. Affine response for exact substitution. |
+| TMLE | [Logistic derivative, root uniqueness and centering](LeanEconometrics/Targeting.lean). | Fixed predictions, nonzero covariates for strict decrease, binary treatment for AIPW agreement. |
+| Forests | [Leaf optimum and isolation](LeanEconometrics/Forest.lean). | Positive residual energy, disjoint supports and fixed nuisance inputs. |
 | Staggered DiD | [Signed weights and group-time aggregation](LeanEconometrics/Staggered.lean). | Orthogonal untreated outcome for TWFE. Parallel trends and no anticipation per group-time comparison. |
 | Partial linear DML | [Moment root, orthogonality and variance weighting](LeanEconometrics/PartialLinear.lean). | Positive residual variance, centered oracle residuals within strata. |
 | Product limits and RMST | [Discrete survival identification](LeanEconometrics/ProductLimit.lean). | Positive risk sets and a common retention factor for risk and event masses. |
@@ -86,7 +95,7 @@ et al. (2018) for AIPW.
 ## What the checks do
 
 1. [extract.py](extract.py) reads selected Python syntax trees and a restricted
-   arithmetic block in the R source. It compares 40 [scalar or structured
+   arithmetic block in the R source. It compares 50 [scalar or structured
    definitions](Capybara/Extracted.lean) with the checked-in snapshot.
    [Capybara.lean](Capybara.lean) proves agreement with the independent
    definitions. Floating casts are treated as identities, vector operations
@@ -112,6 +121,11 @@ et al. (2018) for AIPW.
    p-values in range, nonnegative standard errors and ordered interval bounds.
    Optional statistics may be absent. Numeric comparisons use the exact integer
    ratios of the returned finite floating-point values.
+
+5. [method_audit.py](method_audit.py) checks the committed method index against
+   adapter declarations and Lean source locations. Lean resolves every listed
+   theorem name in the built library. Update the index with
+   `python verification/method_audit.py --write` after reviewing the mapping.
 
 The extraction scripts, source selection, Python execution and projection of
 results are trusted inputs. In particular these checks do not prove that the
