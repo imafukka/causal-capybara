@@ -28,6 +28,7 @@ draw was random.
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any, Callable, Sequence
 
@@ -35,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 from . import roles, stats, vega
-from .contracts import DataError, ResultBuilder, RunContext, SpecError, adapter
+from .contracts import DataError, ResultBuilder, RunContext, SpecError, adapter, jsonable
 
 PACKAGE = "capy.py"
 PACKAGE_VERSION = "0.1.0"
@@ -2196,6 +2197,11 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
     stat_fn = _stat_factory(statistic, y, block_index if statistic == "diff_means" else None)
     z_obs = np.asarray(t, dtype=float).reshape(1, -1)
     observed = float(stat_fn(z_obs, y_stat)[0])
+    if not np.isfinite(observed):
+        raise DataError(
+            f"The observed {statistic} statistic is undefined.",
+            detail="Check the outcome variation within each arm and the assignment scheme.",
+        )
     point = float(_stat_factory("diff_means", y, block_index)(z_obs, y)[0])
 
     chunk = max(1, min(reps, int(5e6 // max(n, 1)) or 1))
@@ -2233,8 +2239,11 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
     elif perm.n_blocks > 1:
         scheme = f"units permuted inside {perm.n_blocks} blocks, holding each block's treated count fixed"
 
-    inference = (f"Fisher randomisation test of the sharp null, {n_used} draws, {scheme}; "
-                 f"p = (1 + #{{|T*| >= |T|}}) / (B + 1)")
+    tail = {"two_sided": "|T*| >= |T|", "greater": "T* >= T", "less": "T* <= T"}[alternative]
+    inference = (f"Fisher randomisation test of the sharp null, {n_used} draws, {scheme}. "
+                 f"p = (1 + #{{{tail}}}) / (B + 1), including numerical ties.")
+    resolution = 1.0 / (n_used + 1.0)
+    enumeration_bound = 1.0 / n_assign if math.isfinite(n_assign) else None
 
     # -- interval by test inversion ---------------------------------------
     ci: tuple[float | None, float | None] = (None, None)
@@ -2318,10 +2327,9 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
         summary=(f"{n_used} draws under {scheme}. The distribution is centred on {centre:.4g} "
                  f"(sd {spread_draws:.4g}); the observed statistic is {observed:.4g}, which "
                  f"{'sits outside' if p_value < 0.05 else 'sits inside'} the bulk of it. "
-                 f"Exact Monte Carlo p = {_fmt_p(p_value)} ({alternative.replace('_', '-')}). "
-                 f"There are about {n_assign:.3g} distinct assignments under this scheme, so the "
-                 f"smallest p-value the design can produce is about "
-                 f"{max(1.0 / n_assign, 1.0 / (n_used + 1.0)):.3g}."),
+                 f"Monte Carlo p = {_fmt_p(p_value)} ({alternative.replace('_', '-')}). "
+                 f"The plus-one formula has resolution {resolution:.3g}. "
+                 "Ties can raise the smallest attainable p-value."),
         worry_when=("The permutation distribution is not centred near zero -- that means the "
                     "scheme being simulated is not the scheme that produced the data (blocks or "
                     "clusters missing, or a covariate-adaptive design). And note what is being "
@@ -2333,18 +2341,19 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
                 "mean_null": centre, "sd_null": spread_draws, "statistic": statistic,
                 "alternative": alternative, "scheme": scheme,
                 "n_distinct_assignments": _fnum(n_assign),
-                "smallest_possible_p": _fnum(max(1.0 / n_assign, 1.0 / (n_used + 1.0)))},
+                "smallest_possible_p": resolution, "enumeration_lower_bound": enumeration_bound},
     )
     if n_assign < 1000:
         rb.add_warning(
-            f"The design admits only about {n_assign:.0f} distinct assignments, so no p-value below "
-            f"{1.0 / n_assign:.3g} is possible however many draws are taken.",
+            f"Full enumeration of about {n_assign:.0f} equally likely assignments gives a "
+            f"p-value of at least {enumeration_bound:.3g}. Random draws can miss the observed "
+            "assignment and give a smaller Monte Carlo p-value.",
             level="caution", code="few_assignments",
         )
     if ci[0] is not None:
         rb.add_sensitivity(
             "fisher_interval", title="Interval by test inversion",
-            summary=(f"{int(level * 100)}% interval {_fmt_ci(ci)}, found by inverting the "
+            summary=(f"{int(level * 100)}% two-sided interval {_fmt_ci(ci)}, found by inverting the "
                      f"randomisation test against a constant (additive) effect. It is a Fisher "
                      f"interval for a treatment effect that is the same for every unit -- a "
                      f"stronger claim than the average effect the point estimate reports. "
@@ -2369,7 +2378,7 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
         f"  observed statistic      : {_fmt(observed, 6)}",
         f"  observed difference     : {_fmt(point, 6)}",
         f"  null mean (sd)          : {_fmt(centre, 4)} ({_fmt(spread_draws, 4)})",
-        f"  exact Monte Carlo p     : {_fmt_p(p_value)}",
+        f"  Monte Carlo p           : {_fmt_p(p_value)}",
         f"  distinct assignments    : {n_assign:.6g}",
     ]
     if ci[0] is not None:
@@ -2390,17 +2399,21 @@ def randomization_inference(ctx: RunContext) -> dict[str, Any]:
         "  - The interval, when produced, inverts the test against a constant additive effect.",
     ]
     rb.set_classic("\n".join(lines))
+    # Replay the same sample construction, randomization scheme and tail.
+    # Serialize JSON data separately from the executable code.
+    replay_spec = {k: spec[k] for k in ("design", "estimand", "roles", "methods", "sample")
+                   if k in spec}
     rb.set_scripts(python=(
-        "import numpy as np, pandas as pd\n"
+        "# Run with the same capy_py installation and the original data.\n"
+        "import json, pandas as pd\n"
+        "from capy_py.contracts import run_method\n"
         "df = pd.read_parquet('data.parquet')\n"
-        f"y = df[{out_col!r}].to_numpy(float); t = (df[{treat_col!r}] > 0).to_numpy()\n"
-        "rng = np.random.default_rng(%d)\n" % ctx.seed +
-        "obs = y[t].mean() - y[~t].mean()\n"
-        "draws = np.array([\n"
-        "    (lambda s: y[s].mean() - y[~s].mean())(rng.permutation(t))\n"
-        f"    for _ in range({reps})\n"
-        "])\n"
-        "print('p =', (1 + (np.abs(draws) >= abs(obs)).sum()) / (len(draws) + 1))\n"
+        f"spec = json.loads({json.dumps(jsonable(replay_spec))!r})\n"
+        f"options = json.loads({json.dumps(jsonable(ctx.options))!r})\n"
+        f"result = run_method('rct.randomization_inference', spec, df, seed={int(ctx.seed)}, options=options)\n"
+        "if result['status'] != 'ok':\n"
+        "    raise RuntimeError(result['error'])\n"
+        "print('p =', result['p_value'])\n"
     ))
     return rb.finish()
 
