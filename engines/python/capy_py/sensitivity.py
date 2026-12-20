@@ -418,9 +418,13 @@ def robustness_value(t_stat: float, dof: float, *, q: float = 1.0, alpha: float 
     fqa = fq - f_crit
     if fqa <= 0:
         return 0.0
-    rv = 0.5 * (math.sqrt(fqa ** 4 + 4.0 * fqa ** 2) - fqa ** 2)
+    # Rationalize the positive root to avoid cancellation and overflow.
+    if math.isinf(fqa):
+        return 1.0
+    rv = fqa / (0.5 * math.hypot(fqa, 2.0) + 0.5 * fqa)
     if f_crit > 0 and fq > 1.0 / f_crit:
-        rv = (fq ** 2 - f_crit ** 2) / (1.0 + fq ** 2)
+        ratio = f_crit / fq
+        rv = (1.0 - ratio) * (1.0 + ratio) / (1.0 + (1.0 / fq) ** 2)
     return float(min(max(rv, 0.0), 1.0))
 
 
