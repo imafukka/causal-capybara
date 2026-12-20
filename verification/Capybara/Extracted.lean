@@ -51,6 +51,21 @@ def mediation (a b c d : ℝ) : LeanEconometrics.Mediation.Effects :=
 
 def didCaption (t₁ t₀ c₁ c₀ : ℝ) : ℝ := ((t₁ - t₀) - (c₁ - c₀))
 
+def trialDiff (treated control : ℝ) : ℝ := treated - control
+
+def ivRatio {ι : Type*} [Fintype ι] (z d y : ι → ℝ) : ℝ :=
+  (z ⬝ᵥ y) / (z ⬝ᵥ d)
+
+def complierShare (p₁ p₀ : ℝ) : ℝ := (p₁ - p₀)
+
+def withinStep (y groupMean : ℝ) : ℝ := y - groupMean
+
+def rdContrast (r l scale : ℝ) : ℝ := (r - l) / scale
+
+def synthGap (y s : ℝ) : ℝ := (y - s)
+
+def hajekDiff (treated control : ℝ) : ℝ := treated - control
+
 def weightATE (e : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(1 / e), (1 / (1 - e))⟩
 
 def weightStable (e p : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(p / e), ((1 - p) / (1 - e))⟩

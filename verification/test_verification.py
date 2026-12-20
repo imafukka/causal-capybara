@@ -25,6 +25,15 @@ class TranslationTests(unittest.TestCase):
             with self.subTest(expr=expr), self.assertRaises(ValueError):
                 extract.render(ast.parse(expr, mode="eval").body, {"x": "x"})
 
+    def test_iv_denominator_change_is_rejected(self):
+        tree = extract.read("iv.py")
+        stage = extract.function(tree, "_just_identified")
+        stage[5] = ast.parse("denom = float(zt @ yt)").body[0]
+        original = extract.read
+        with patch.object(extract, "read", lambda f: tree if f == "iv.py" else original(f)):
+            with self.assertRaisesRegex(ValueError, "expected denom"):
+                extract.generate()
+
     def test_float_is_exact(self):
         self.assertEqual(ratio(0.1), "some (3602879701896397, 36028797018963968)")
         with self.assertRaises(ValueError):

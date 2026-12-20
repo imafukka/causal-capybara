@@ -9,3 +9,9 @@ public import LeanEconometrics.Survival
 public import LeanEconometrics.LinearModel
 public import LeanEconometrics.MatrixFit
 public import LeanEconometrics.Robust
+public import LeanEconometrics.Randomization
+public import LeanEconometrics.Instruments
+public import LeanEconometrics.Panel
+public import LeanEconometrics.Matching
+public import LeanEconometrics.Discontinuity
+public import LeanEconometrics.Controls
