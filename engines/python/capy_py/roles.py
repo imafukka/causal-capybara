@@ -534,6 +534,7 @@ def describe_estimand(estimand: str | None, treatment: str | None, outcome: str 
         "ATE": f"If everyone got {t}, how would average {y} change?",
         "ATT": f"For units that actually got {t}, what did it do to {y}?",
         "ATC": f"For units that did not get {t}, what would it have done to {y}?",
+        "ATM": f"In the population defined by matching weights, what did {t} do to {y}?",
         "ATO": f"For the units where treated and untreated overlap, what did {t} do to {y}?",
         "LATE": f"For units that took up {t} only because of the instrument, what did it do to {y}?",
         "CACE": f"For compliers, what did {t} do to {y}?",

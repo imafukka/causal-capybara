@@ -961,7 +961,9 @@ def weighting_ipw(ctx: RunContext) -> dict[str, Any]:
         raise SpecError(f"Unknown weight type '{weight_type}'.",
                         detail="Use ate, att, atc, ato (overlap), matching or stabilised.")
     stabilised = weight_type in ("stabilised", "stabilized")
-    reported = "ATO" if target == "ATO" else ("ATT" if target == "matching" else target)
+    # Matching weights target strata in proportion to min(e, 1-e).
+    # ATM is a result label. The requested estimand in the input spec stays unchanged.
+    reported = "ATM" if target == "matching" else target
     setup.estimand = reported
     rb.result["estimand"] = reported
     rb.result["estimand_label"] = capy_roles.describe_estimand(reported, setup.treatment, setup.outcome)
