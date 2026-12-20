@@ -5,6 +5,9 @@ It was developed against [e6ea8f3](https://github.com/HYHBalci/causal-capybara/t
 This branch also includes a [numerical fix for stats.ols](REGRESSION.md#change-in-this-branch)
 and a [correction to the matching-weight target](CAUSAL.md#matching-weights-and-att).
 It also updates [Fisher inference and PLR interpretation](MODERN.md#changes-in-this-version).
+The [sensitivity and forest fixes](REVIEW.md#changes-in-this-version) address
+numerical stability and the use of held-out outcomes. See the
+[maintainer guide](HANDOFF.md) for a review checklist.
 Lean remains optional for running the application.
 
 **Scope**. Lean proves identities for selected real-valued formulas, checks the
@@ -95,7 +98,7 @@ et al. (2018) for AIPW.
 ## What the checks do
 
 1. [extract.py](extract.py) reads selected Python syntax trees and a restricted
-   arithmetic block in the R source. It compares 50 [scalar or structured
+   arithmetic block in the R source. It compares 52 [scalar or structured
    definitions](Capybara/Extracted.lean) with the checked-in snapshot.
    [Capybara.lean](Capybara.lean) proves agreement with the independent
    definitions. Floating casts are treated as identities, vector operations
@@ -130,8 +133,8 @@ et al. (2018) for AIPW.
 The extraction scripts, source selection, Python execution and projection of
 results are trusted inputs. In particular these checks do not prove that the
 program always takes a selected branch or that a third-party library implements
-its specification. Methods absent from the coverage table have registry and
-fixture checks only. R execution, UI behavior, the sidecar protocol, packaging
+its specification. Rows marked as fixtures in the [index](COVERAGE.md) have registry
+and concrete result checks only. R execution, UI behavior, the sidecar protocol, packaging
 and report generation have no general Lean correctness proof.
 
 ## Updating

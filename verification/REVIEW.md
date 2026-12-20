@@ -124,3 +124,24 @@ out. Adding 240 to its outcome residual moves its own prediction from
 change 240 × 0.5 / (24 × 0.5²) = 20 follows from `pooled_change`.
 Full-sample centering of the splitting labels creates another dependence
 even when every leaf has enough estimating rows.
+
+## Changes in this version
+
+The forest computes the initial slope and splitting labels exclusively
+from the splitting rows. When a leaf cannot support a local fit, the tree
+uses the pooled slope of its estimation rows. In the example above those
+eight rows have outcome residuals summing to 81. Row 21 receives 20.25
+both before and after the perturbation. The [isolation tests](../tests/python/test_forest_isolation.py)
+also inspect the labels supplied to the tree builder.
+
+A tree is skipped if either subsample has insufficient residual treatment
+variation. The diagnostic counts all terminal leaves, including those
+with no estimation rows. A unit with no eligible out-of-bag tree still
+receives an in-sample estimate and is counted in the diagnostic. Nuisance
+cross-fitting is unchanged.
+
+The robustness calculation now uses the rationalized root with
+`math.hypot` and rescales the critical branch by the squared unadjusted
+strength before evaluation. The [extreme-value tests](../tests/python/test_sensitivity_extremes.py)
+exercise both branches. The algebraic identities hold over the reals.
+The tests check selected floating-point inputs.
