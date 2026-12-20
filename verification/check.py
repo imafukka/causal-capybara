@@ -22,7 +22,10 @@ if __name__ == "__main__":
     run(sys.executable, "registry.py")
     run("lake", "--wfail", "build")
     run("lake", "env", "lean", "-DwarningAsError=true", "Audit.lean")
-    run("lake", "env", "leanchecker", "-v", "LeanEconometrics", "Capybara")
+    for lib in ("LeanEconometrics", "Capybara"):
+        for src in [HERE / f"{lib}.lean", *sorted((HERE / lib).rglob("*.lean"))]:
+            name = ".".join(src.relative_to(HERE).with_suffix("").parts)
+            run("lake", "env", "lean", "--run", "Replay.lean", name)
     run(sys.executable, "runs.py")
     run("lake", "env", "lean", "-DwarningAsError=true", ".lake/RunChecks.lean")
     print("Source checks, proof replay and finite run checks passed.")

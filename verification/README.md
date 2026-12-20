@@ -85,8 +85,8 @@ et al. (2018) for AIPW.
    Availability of R packages is checked separately by the application.
 3. Lake builds both targets with warnings treated as failures.
    [Audit.lean](Audit.lean) checks theorem dependencies against `propext`,
-   `Classical.choice` and `Quot.sound`. The Lean distribution's `leanchecker`
-   replays the project modules through the kernel.
+   `Classical.choice` and `Quot.sound`. [Replay.lean](Replay.lean) calls the same kernel replay API as
+   Lean's `leanchecker`, loading each project module in a separate process.
 4. [runs.py](runs.py) observes calls during 17 upstream synthetic fixture tests.
    It writes fresh obligations to `.lake/RunChecks.lean`. The kernel checks
    [each projection](Capybara/Results.lean) and that every Python adapter was
