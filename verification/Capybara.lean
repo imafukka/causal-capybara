@@ -45,4 +45,13 @@ theorem weights_match :
     weightStable = Weighting.stabilized :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+theorem hc_weights_match : hcWeight = Robust.omega := rfl
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
+
+theorem weighted_fit_minimizes (X : Matrix ι κ ℝ) (B : Matrix κ κ ℝ) (w y : ι → ℝ)
+    (hw : ∀ i, 0 ≤ w i) (hb : OLS.InnerInverse (OLS.scale w * X) B) (b : κ → ℝ) :
+    (OLS.sample X w y hw).loss (weightedFit X B w y) ≤ (OLS.sample X w y hw).loss b :=
+  OLS.wls_minimizes X B w y hw hb b
+
 end Capybara

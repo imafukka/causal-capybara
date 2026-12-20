@@ -42,7 +42,7 @@ the project-specific proofs and snapshots.
 | [did.py](../engines/python/capy_py/did.py) · `twoway_2x2` | Extracted four-cell caption contrast. [Normal equations](LeanEconometrics/Contrasts.lean) imply equality with the interaction coefficient for exact cell means. Parallel trends identify the effect with no anticipation. | Four nonempty cells and no additional covariates for regression equality. The displayed cell means are rounded to six places. The caption and regression can differ. |
 | [longitudinal.py](../engines/python/capy_py/longitudinal.py) · `_decompose` | [Both decompositions](LeanEconometrics/Contrasts.lean) of the total effect into a direct and indirect effect. | The four arm means are inputs. Identification of mediator interventions is separate. |
 | [survival.py](../engines/python/capy_py/survival.py) · `km_curve`, `km_targets` | Extracted Kaplan–Meier factor. [Product limits](LeanEconometrics/Survival.lean) stay in the unit interval and decrease weakly as observation times are added. Restricted mean survival time lies between zero and the horizon. | Positive risk sets with event counts between zero and the number at risk. Interval widths must be nonnegative and sum to the horizon. Only the factor is extracted. |
-| [stats.py](../engines/python/capy_py/stats.py) · `ols` | [Mathematical specification](LeanEconometrics/LeastSquares.lean) of weighted least squares. Normal solutions minimize loss and agree on fitted values at positive-weight rows even with dependent columns. | Assumes the normal equations. The pseudoinverse solver and numerical conditioning are outside the proof. |
+| [stats.py](../engines/python/capy_py/stats.py) · `ols` | [Regression proofs and numerical counterexample](REGRESSION.md). Weighted normal equations, Gauss–Markov, partial regression, HC0–HC3 and cluster covariance properties. | Fixed-design finite law. The exact inner-inverse identity is an explicit hypothesis. It fails for some floating-point fits. |
 
 ### Reading the AIPW result
 
@@ -70,7 +70,7 @@ et al. (2018) for AIPW.
 ## What the checks do
 
 1. [extract.py](extract.py) reads selected Python syntax trees and a restricted
-   arithmetic block in the R source. It compares 25 [scalar or structured
+   arithmetic block in the R source. It compares 27 [scalar or structured
    definitions](Capybara/Extracted.lean) with the checked-in snapshot.
    [Capybara.lean](Capybara.lean) proves agreement with the independent
    definitions. Floating casts are treated as identities, vector operations

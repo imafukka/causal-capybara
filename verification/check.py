@@ -18,6 +18,7 @@ if __name__ == "__main__":
     os.environ.setdefault("LEAN_NUM_THREADS", "2")
     run(sys.executable, "extract.py")
     run(sys.executable, "test_verification.py")
+    run(sys.executable, "test_regression.py")
     run(sys.executable, "registry.py")
     run("lake", "--wfail", "build")
     run("lake", "env", "lean", "-DwarningAsError=true", "Audit.lean")
