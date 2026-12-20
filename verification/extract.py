@@ -254,6 +254,61 @@ def causal_kernels():
     yield "def hajekDiff (treated control : ℝ) : ℝ := treated - control"
 
 
+def modern_kernels():
+    """Review array shapes and reductions separately from scalar arithmetic."""
+    ml = read("causalml.py")
+    plr = function(ml, "_plr_theta")
+    require(plr[1], "y_res = y - nu.m_hat")
+    require(plr[2], "d_res = d - nu.g_raw")
+    require(plr[3], "den = float(np.mean(d_res ** 2))")
+    require(ast.Expr(binding(plr, "theta")), "float(np.mean(d_res * y_res) / den)")
+    fit = function(function(ml, "dml_plr"), "fit")
+    require(fit[1], "theta, y_res, d_res, den = _plr_theta(st.y, st.d, nu)")
+    values = {"d_res": "d", "y_res": "y", "theta": "θ"}
+    score = render(binding(fit, "psi"), values)
+    infl = render(binding(fit, "infl"), {"psi": score, "den": "den"})
+    yield f"def plrScore (d y θ : ℝ) : ℝ := {score}"
+    yield f"def plrInfluence (d y θ den : ℝ) : ℝ := {infl}"
+
+    modern = read("did_modern.py")
+    parts = function(modern, "_share_parts")
+    require(ast.Expr(binding(parts, "S")), "float(pk.sum())")
+    share = render(binding(parts, "w"), {"pk": "mass", "S": "total"})
+    require(ast.Expr(binding(parts, "M")), "dev / S - np.outer(dev.sum(axis=1), pk / (S * S))")
+    agg = function(modern, "_agg_shares")
+    require(agg[-1], "return float(a @ w), psis @ w + M @ a")
+    yield f"def cohortShare (mass total : ℝ) : ℝ := {share}"
+    yield """def shareCorrection (dev totalDev mass total : ℝ) : ℝ :=
+  dev / total - totalDev * (mass / (total * total))"""
+
+    survival = read("survival.py")
+    km = function(survival, "km_curve")
+    require(km[1], "times, counts = np.unique(t, return_counts=True)")
+    require(km[2], "at_risk = len(t) - np.r_[0, np.cumsum(counts)[:-1]]")
+    require(km[3], "deaths = np.array([np.sum(event[t == u]) for u in times], dtype=float)")
+    targets = function(survival, "km_targets")
+    require(targets[1], "keep = times <= tau")
+    require(targets[-3], "boundaries = np.r_[0.0, u, tau]")
+    require(targets[-2], "levels = np.r_[1.0, s]")
+    require(targets[-1], "return probability, float(np.dot(np.diff(boundaries), levels))")
+    yield "def rmstTerm (width level : ℝ) : ℝ := width * level"
+
+    fisher = function(read("rct.py"), "randomization_inference")
+    require(ast.Expr(binding(fisher, "good")), "np.isfinite(draws)")
+    require(ast.Expr(binding(fisher, "n_used")), "int(good.sum())")
+    require(ast.Expr(binding(fisher, "kept")), "draws[good]")
+    tail = unique(n for n in fisher if isinstance(n, ast.If)
+                  and ast.unparse(n.test) == "alternative == 'two_sided'")
+    require(tail, """if alternative == 'two_sided':
+    count = int(np.sum(np.abs(kept) >= abs(observed) - tol))
+elif alternative == 'greater':
+    count = int(np.sum(kept >= observed - tol))
+else:
+    count = int(np.sum(kept <= observed + tol))""")
+    value = render(binding(fisher, "p_value"), {"count": "k", "n_used": "B"})
+    yield f"def fisherP (k B : ℝ) : ℝ := {value}"
+
+
 def ols_kernels():
     """Check the matrix layout and translate each HC residual weight."""
     body = function(read("stats.py"), "ols")
@@ -319,7 +374,7 @@ def generate():
         name = engine + tag
         lines += [f"def {name} ({args} : ℝ) : ℝ :=", f"  {score}",
                   f"def {name}Influence ({inputs} : ℝ) : ℝ := {influence}", ""]
-    for definition in [*scalar_kernels(), *causal_kernels(), *weights(), *ols_kernels()]:
+    for definition in [*scalar_kernels(), *causal_kernels(), *modern_kernels(), *weights(), *ols_kernels()]:
         lines.extend([definition, ""])
     return "\n".join([*lines, "end Capybara", ""])
 

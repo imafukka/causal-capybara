@@ -68,6 +68,35 @@ theorem hajek_matches {ι : Type*} (s : Finset ι) (mass q target y₁ y₀ : ι
     Weighting.mean s (fun i => mass i * target i) (fun i => y₁ i - y₀ i) :=
   Weighting.contrast s mass q target y₁ y₀ w h
 
+theorem plr_matches : plrScore = PLR.score ∧ plrInfluence = PLR.influence :=
+  ⟨rfl, rfl⟩
+
+theorem plr_centered {ι : Type*} (P : Law ι) (d y : ι → ℝ) (h : 0 < PLR.den P d) :
+    P.expect (fun i => plrInfluence (d i) (y i) (PLR.slope P d y) (PLR.den P d)) = 0 :=
+  PLR.influence_centered P d y h
+
+theorem shares_match : cohortShare = GroupTime.share ∧ shareCorrection = GroupTime.correction :=
+  ⟨rfl, rfl⟩
+
+theorem influence_mass {ι : Type*} (s : Finset ι) (dev mass : ι → ℝ)
+    (h : 0 < ∑ i ∈ s, mass i) :
+    ∑ i ∈ s, shareCorrection (dev i) (∑ j ∈ s, dev j) (mass i) (∑ j ∈ s, mass j) = 0 :=
+  GroupTime.correction_zero s dev mass h
+
+theorem rmst_bounds {ι κ : Type*} (counts : ι → Survival.Counts)
+    (intervals : Finset κ) (width : κ → ℝ) (past : κ → Finset ι) (horizon : ℝ)
+    (hw : ∀ i ∈ intervals, 0 ≤ width i) (hs : ∑ i ∈ intervals, width i = horizon) :
+    let area := ∑ i ∈ intervals, rmstTerm (width i) (Survival.probability counts (past i))
+    0 ≤ area ∧ area ≤ horizon :=
+  Survival.rmst_bounds counts intervals width past horizon hw hs
+
+theorem fisher_matches : fisherP = Fisher.plusOne := rfl
+
+theorem fisher_rank {ι : Type*} [DecidableEq ι] (s : Finset ι) (T : ι → ℝ)
+    (i : ι) (hi : i ∉ s) :
+    fisherP (Fisher.extreme s T i).card s.card = Fisher.p (insert i s) T i :=
+  (Fisher.rank_identity s T i hi).symm
+
 theorem hc_weights_match : hcWeight = Robust.omega := rfl
 
 variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]

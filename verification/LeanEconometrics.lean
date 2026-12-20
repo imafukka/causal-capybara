@@ -15,3 +15,7 @@ public import LeanEconometrics.Panel
 public import LeanEconometrics.Matching
 public import LeanEconometrics.Discontinuity
 public import LeanEconometrics.Controls
+public import LeanEconometrics.Staggered
+public import LeanEconometrics.PartialLinear
+public import LeanEconometrics.ProductLimit
+public import LeanEconometrics.Fisher

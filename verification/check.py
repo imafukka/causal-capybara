@@ -22,6 +22,7 @@ if __name__ == "__main__":
     run(sys.executable, "-m", "pytest", "-q", "../tests/python/test_ols_units.py",
         "../tests/python/test_matching_target.py", "../tests/python/test_fisher_reporting.py")
     run(sys.executable, "test_causal.py")
+    run(sys.executable, "test_modern.py")
     run(sys.executable, "registry.py")
     run("lake", "--wfail", "build")
     run("lake", "env", "lean", "-DwarningAsError=true", "Audit.lean")
