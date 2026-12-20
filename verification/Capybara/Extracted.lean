@@ -66,6 +66,19 @@ def synthGap (y s : ℝ) : ℝ := (y - s)
 
 def hajekDiff (treated control : ℝ) : ℝ := treated - control
 
+def plrScore (d y θ : ℝ) : ℝ := (d * (y - (θ * d)))
+
+def plrInfluence (d y θ den : ℝ) : ℝ := ((d * (y - (θ * d))) / den)
+
+def cohortShare (mass total : ℝ) : ℝ := (mass / total)
+
+def shareCorrection (dev totalDev mass total : ℝ) : ℝ :=
+  dev / total - totalDev * (mass / (total * total))
+
+def rmstTerm (width level : ℝ) : ℝ := width * level
+
+def fisherP (k B : ℝ) : ℝ := ((1 + k) / (B + 1))
+
 def weightATE (e : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(1 / e), (1 / (1 - e))⟩
 
 def weightStable (e p : ℝ) : LeanEconometrics.Weighting.Weights := ⟨(p / e), ((1 - p) / (1 - e))⟩
